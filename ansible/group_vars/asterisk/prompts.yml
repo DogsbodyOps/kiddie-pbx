@@ -1,0 +1,32 @@
+---
+# Custom spoken prompts, generated with Piper text-to-speech.
+# Run:  ansible-playbook generate-prompts.yml
+# Then play one from the dialplan with:  Playback(custom/<name>)
+#
+# Add or edit entries below and re-run the playbook. Only prompts whose text
+# changed (or whose audio file is missing) are regenerated.
+
+# Voice to use. Browse https://huggingface.co/rhasspy/piper-voices for others.
+# The path is <language>/<locale>/<voice>/<quality>, e.g. en/en_GB/alba/medium.
+piper_voice: en_GB-alba-medium
+piper_voice_path: en/en_GB/alba/medium
+
+# Where Piper and its voices are installed on the PBX.
+piper_dir: /opt/piper
+
+# Generated sound files land here. Asterisk finds them as "custom/<name>".
+asterisk_custom_sounds_dir: /var/lib/asterisk/sounds/custom
+
+# Speaking speed. 1.0 is normal. Higher is slower for Piper (length scale),
+# so 1.2 is a gentle pace that suits young children.
+piper_length_scale: 1.2
+
+# name: the file name, without an extension (letters, digits, hyphens only)
+# text: what the voice should say. Short sentences and plain words work best.
+asterisk_prompts:
+  - name: nobody-available
+    text: "Sorry, nobody can answer right now. Please try again later."
+  - name: invalid-number
+    text: "That number does not work. Please check it and try again."
+  - name: ask-a-grown-up
+    text: "If you need help, ask a grown up."

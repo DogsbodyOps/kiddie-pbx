@@ -15,7 +15,7 @@
 		</item>
 		<item name="dateTime.format">
 			<part name="date">yyyy-mm-dd</part>
-			<part name="time">12Hour</part>
+			<part name="time">24Hour</part>
 		</item>
 		<item name="account.1.network">
 			<part name="dnsMode">ARecord</part>
@@ -56,7 +56,7 @@
 			<part name="4">0</part>
 		</item>
 		<item name="account.1.sip">
-			<part name="transport">Tls Or Tcp</part>
+			<part name="transport">TLS</part>
 			<part name="registrationFailureRetryWaitTime">20</part>
 			<part name="publishForPresence">No</part>
 			<part name="specialFeature">Standard</part>
@@ -102,11 +102,11 @@
 			<part name="jitterBufferLength">300ms</part>
 			<part name="jitterBufferType">Adaptive</part>
 			<part name="multipleMLineInSDP">No</part>
-			<part name="srtpMode">Optional</part>
+			<part name="srtpMode">Enabled And Forced</part>
 			<part name="cryptoLifeTime">Yes</part>
 			<part name="srtpKeyLength">AES128 And 256Bit</part>
 			<part name="symmetricRTP">No</part>
-			<part name="voiceFramePerTX">2</part>
+			<part name="voiceFramePerTX">1</part>
 			<part name="silenceSuppression">No</part>
 			<part name="minJitterBufferLength">0</part>
 		</item>
@@ -132,9 +132,9 @@
 			<part name="ssh">Yes</part>
 		</item>
 		<item name="provisioning.config">
-			<part name="username">tNAb4YizBiMimzrkeZBg</part>
+			<part name="username"></part>
 			<part name="protocol">HTTPS</part>
-			<part name="serverPath">provision.yay.com/grandstream</part>
+			<part name="serverPath">kiddie-pbx.17042021.xyz/provision</part>
 			<part name="authenticateFile">No</part>
 		</item>
 		<item name="language">
@@ -155,7 +155,7 @@
 		<item name="tr069">
 			<part name="saveCredentials">No</part>
 			<part name="autoLogin">No</part>
-			<part name="enable">Yes</part>
+			<part name="enable">No</part>
 			<part name="url">https://acsguestb.gdms.cloud</part>
 			<part name="periodicInform">Yes</part>
 			<part name="periodicInformInterval">86400</part>
@@ -553,7 +553,7 @@
 			<part name="forceInvite">No</part>
 		</item>
 		<item name="account.1.sip.keepAlive">
-			<part name="enable">No</part>
+			<part name="enable">Yes</part>
 			<part name="interval">30</part>
 			<part name="maxLost">3</part>
 		</item>
@@ -654,7 +654,7 @@
 			<part name="g723rate">5.3kbps Encoding Rate</part>
 		</item>
 		<item name="dateTime.timezone">
-			<part name="custom">MTZ+6MDT+5,M4.1.0,M11.1.0</part>
+			<part name="custom">GMT0BST,M3.5.0/1,M10.5.0</part>
 		</item>
 		<item name="account.2.audio">
 			<part name="cryptoLifeTime">Yes</part>
@@ -1026,7 +1026,7 @@
 			<part name="uasSpecify">UAC</part>
 		</item>
 		<item name="account.1">
-			<part name="name">Test01</part>
+			<part name="name">Indigo-101</part>
 			<part name="enable">Yes</part>
 		</item>
 		<item name="security.ssh">
@@ -1115,7 +1115,7 @@
 			<part name="preferredAccount">Account1</part>
 		</item>
 		<item name="account.1.sip.subscriber">
-			<part name="name">LivingRoom</part>
+			<part name="name">Indigo</part>
 			<part name="userid">101</part>
 		</item>
 		<item name="dateTime.ntp.server">
@@ -1191,12 +1191,14 @@
 			<part name="account">ActiveAccount</part>
 		</item>
 		<item name="pks.mpk.11">
-			<part name="keyMode">None</part>
-			<part name="account">ActiveAccount</part>
+			<part name="keyMode">SpeedDial</part>
+			<part name="account">Account1</part>
+			<part name="description">Airport Services</part>
+			<part name="value">102</part>
 		</item>
 		<item name="pks.mpk.12">
 			<part name="keyMode">None</part>
-			<part name="account">ActiveAccount</part>
+			<part name="account">Account1</part>
 		</item>
 		<item name="pks.mpk.13">
 			<part name="keyMode">None</part>
@@ -1345,7 +1347,7 @@
 			<part name="InAudioVolume">18</part>
 		</item>
 		<item name="dateTime">
-			<part name="timezone">Automatic</part>
+			<part name="timezone">Custom</part>
 			<part name="showOnStatusBar">Yes</part>
 		</item>
 		<item name="account.1.ring.match.4">
@@ -1616,7 +1618,7 @@
 		</item>
 		<item name="call.dnd">
 			<part name="allowCallList">Off</part>
-			<part name="enable">Yes</part>
+			<part name="enable">No</part>
 		</item>
 		<item name="provisioning.firmware.confirm">
 			<part name="enable">Yes</part>
@@ -1646,7 +1648,7 @@
 			<part name="enable">No</part>
 		</item>
 		<item name="security.validate">
-			<part name="serverCertificate">No</part>
+			<part name="serverCertificate">Yes</part>
 		</item>
 		<item name="call.transfer.holdCall">
 			<part name="enable">Yes</part>

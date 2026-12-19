@@ -12,7 +12,7 @@ vault_cloudflare_dns_api_token: CHANGE_ME
 vault_asterisk_extensions:
   - number: "101"
     name: Indigo
-    password: CHANGE_ME
+    password: 
   - number: "102"
     name: Lyla
     password: CHANGE_ME

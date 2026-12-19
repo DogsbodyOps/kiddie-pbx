@@ -1,0 +1,54 @@
+---
+# Generates one spoken prompt. Included once per entry in asterisk_prompts by
+# generate-prompts.yml, with "prompt" set to that entry.
+
+- name: "Save the text for {{ prompt.name }}"
+  ansible.builtin.copy:
+    content: "{{ prompt.text }}\n"
+    dest: "{{ piper_dir }}/prompts/{{ prompt.name }}.txt"
+    mode: "0644"
+  register: prompt_text
+
+- name: "Check for the audio file for {{ prompt.name }}"
+  ansible.builtin.stat:
+    path: "{{ asterisk_custom_sounds_dir }}/{{ prompt.name }}.sln16"
+  register: prompt_audio
+
+- name: "Speak {{ prompt.name }}"
+  when: prompt_text.changed or not prompt_audio.stat.exists
+  block:
+    - name: Synthesise the speech
+      ansible.builtin.shell:
+        cmd: >-
+          {{ piper_dir }}/venv/bin/piper
+          --model {{ piper_dir }}/voices/{{ piper_voice }}.onnx
+          --length_scale {{ piper_length_scale }}
+          --output_file {{ piper_dir }}/prompts/{{ prompt.name }}.wav
+          < {{ piper_dir }}/prompts/{{ prompt.name }}.txt
+      changed_when: true
+
+    # sln16 is raw 16 kHz audio, so wideband (G.722) callers get full quality.
+    # sln is the 8 kHz version, for phones using narrowband codecs.
+    - name: Convert to 16 kHz for Asterisk
+      ansible.builtin.command:
+        cmd: >-
+          sox {{ piper_dir }}/prompts/{{ prompt.name }}.wav
+          -t raw -r 16000 -c 1 -e signed-integer -b 16
+          {{ asterisk_custom_sounds_dir }}/{{ prompt.name }}.sln16
+      changed_when: true
+
+    - name: Convert to 8 kHz for Asterisk
+      ansible.builtin.command:
+        cmd: >-
+          sox {{ piper_dir }}/prompts/{{ prompt.name }}.wav
+          -t raw -r 8000 -c 1 -e signed-integer -b 16
+          {{ asterisk_custom_sounds_dir }}/{{ prompt.name }}.sln
+      changed_when: true
+
+    - name: Let Asterisk read the audio
+      ansible.builtin.file:
+        path: "{{ asterisk_custom_sounds_dir }}/{{ prompt.name }}.{{ item }}"
+        owner: asterisk
+        group: asterisk
+        mode: "0644"
+      loop: [sln16, sln]

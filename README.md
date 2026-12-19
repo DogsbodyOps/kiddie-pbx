@@ -148,7 +148,7 @@ Asterisk restarts when its certificate renews, about every 60 days, which drops 
 
 ### Handset provisioning
 
-A small sub-project to deploy the handset config. The Grandstream GHP611W config exported from a working phone is in `ansible/files/handset_config/` (`config.xml`, with UK call progress tones set). Still to do:
+A small sub-project to deploy the handset config. The Grandstream GHP611W config exported from a working phone is in `ansible/files/handset_config/` (`config-101.xml` and `config-102.xml`, with UK call progress tones set). Still to do:
 
 - Host the config on a provisioning site (HTTPS, restricted access) and add it to the playbook or its own playbook
 - Template the per-handset values (extension, SIP credentials, display name) instead of one shared export

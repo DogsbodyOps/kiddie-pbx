@@ -1,0 +1,57 @@
+---
+# Generates the custom spoken prompts listed in group_vars/asterisk/prompts.yml
+# with Piper text-to-speech and installs them as Asterisk sound files.
+#
+#   ansible-playbook generate-prompts.yml
+#
+# Play one from the dialplan with  Playback(custom/<name>)
+
+- name: Generate custom spoken prompts
+  hosts: asterisk
+  become: true
+
+  tasks:
+    - name: Install the tools
+      ansible.builtin.apt:
+        name: [python3-venv, python3-pip, sox]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create the Piper and prompt directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ piper_dir }}"
+        - "{{ piper_dir }}/voices"
+        - "{{ piper_dir }}/prompts"
+
+    - name: Install Piper
+      ansible.builtin.pip:
+        name: piper-tts
+        virtualenv: "{{ piper_dir }}/venv"
+        virtualenv_command: python3 -m venv
+
+    - name: Download the voice
+      ansible.builtin.get_url:
+        url: "https://huggingface.co/rhasspy/piper-voices/resolve/main/{{ piper_voice_path }}/{{ piper_voice }}{{ item }}"
+        dest: "{{ piper_dir }}/voices/{{ piper_voice }}{{ item }}"
+        mode: "0644"
+      loop: [".onnx", ".onnx.json"]
+
+    - name: Create the custom sounds directory
+      ansible.builtin.file:
+        path: "{{ asterisk_custom_sounds_dir }}"
+        state: directory
+        owner: asterisk
+        group: asterisk
+        mode: "0755"
+
+    - name: Generate each prompt
+      ansible.builtin.include_tasks: tasks/generate-prompt.yml
+      loop: "{{ asterisk_prompts }}"
+      loop_control:
+        loop_var: prompt
+        label: "{{ prompt.name }}"
