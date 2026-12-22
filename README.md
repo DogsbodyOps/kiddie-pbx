@@ -93,7 +93,7 @@ nginx on the PBX VM serves handset config and firmware over HTTPS, using the sam
 
 Each handset gets `/provision/cfg<mac>.xml`, with the MAC in lower case and no separators, for example `cfg000b82aabbcc.xml`. Firmware is at `/provision/firmware/<file>`. Config files for handsets removed from the list are deleted. Nothing outside `/provision/` is served, and there is no directory listing. Check it with `curl -I https://<asterisk_public_host>/provision/cfg<mac>.xml`.
 
-To point a handset at the server, set its config server path to `<asterisk_public_host>/provision` over HTTPS, and its firmware server path to `<asterisk_public_host>/provision/firmware`. The exported configs currently use `firmware.grandstream.com` for firmware, so change `provisioning.firmware` in them to switch.
+The exported configs already point config and firmware at this server (`provisioning.config` and `provisioning.firmware`). A handset only upgrades if a firmware file it asks for is in `ansible/files/firmware/`, so with the folder empty nothing changes. To go back to Grandstream's server, set the firmware `serverPath` to `firmware.grandstream.com`.
 
 The config files contain no SIP passwords, which are entered on each handset. Check any new export before committing it. Anyone who knows or guesses a MAC address can download that handset's config, since there's no authentication yet.
 

@@ -318,7 +318,7 @@
 			<part name="enable">Yes</part>
 		</item>
 		<item name="provisioning.firmware">
-			<part name="serverPath">firmware.grandstream.com</part>
+			<part name="serverPath">kiddie-pbx.17042021.xyz/provision/firmware</part>
 			<part name="checkCondition">AlwaysCheck</part>
 			<part name="protocol">HTTPS</part>
 		</item>
