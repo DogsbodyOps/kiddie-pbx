@@ -54,8 +54,48 @@ Dial these from any registered handset to check audio.
 | `901` | Echo test: speak and hear yourself back (press `#` to exit) | Audio in both directions |
 | `902` | Continuous 1004 Hz tone | Levels and codec |
 | `903` | Reads your own extension number back | Caller ID, and that you can hear digits |
+| `910` | Plays the custom "ask a grown up" prompt | Generated prompts are installed and playable |
 
 If 900 connects but is silent, check SRTP/TLS settings, RTP ports and NAT, and that the Asterisk sound files are installed. If 901 only works one way, suspect RTP ports or the firewall. `pjsip set logger on` and `rtp set debug on` in the Asterisk CLI show what's happening.
+
+### Custom spoken prompts
+
+Spoken messages are generated on the PBX with [Piper](https://github.com/rhasspy/piper) text-to-speech, so you can write your own wording instead of using Asterisk's stock prompts.
+
+1. Add or edit entries in `ansible/group_vars/asterisk/prompts.yml`. `name` is the file name (letters, digits and hyphens), and `text` is what the voice says. Short sentences and plain words work best. The voice and speaking speed are set in the same file.
+2. Generate them:
+
+   ```sh
+   cd ansible
+   ansible-playbook generate-prompts.yml
+   ```
+
+   This installs Piper and the voice on the first run, then writes `<name>.sln16` (16 kHz) and `<name>.sln` (8 kHz) to `/var/lib/asterisk/sounds/custom/`. Only prompts whose text changed, or whose audio file is missing, are regenerated.
+3. Play one from the dialplan with `Playback(custom/<name>)`. Don't add a file extension. Asterisk picks the best format for the call.
+
+Extension `910` plays `custom/ask-a-grown-up`, so dial it after generating to check everything works. The "nobody available" and "invalid number" prompts are ready to swap in for the stock messages in `extensions.conf`.
+
+If 910 connects but is silent, the prompt hasn't been generated. Check `ls /var/lib/asterisk/sounds/custom/` on the PBX. After changing the dialplan, redeploy or run `sudo asterisk -rx "dialplan reload"`.
+
+### Serving handset config and firmware
+
+nginx on the PBX VM serves handset config and firmware over HTTPS, using the same Let's Encrypt certificate as Asterisk. The handsets are already set to fetch from `https://<asterisk_public_host>/provision`.
+
+1. Add `vault_provisioning_handsets` to `group_vars/asterisk/vault.yml` (see `vault.example.yml`). Each entry is a handset's MAC address, from the label on the phone, and the file in `ansible/files/handset_config/` it should use.
+2. Put any firmware files in `ansible/files/firmware/`. The folder is gitignored.
+3. Open inbound TCP 443 on the security group (see [Connecting phones](#connecting-phones)).
+4. Run it after `deploy-asterisk.yml`, which requests the certificate:
+
+   ```bash
+   cd ansible
+   ansible-playbook deploy-provisioning.yml
+   ```
+
+Each handset gets `/provision/cfg<mac>.xml`, with the MAC in lower case and no separators, for example `cfg000b82aabbcc.xml`. Firmware is at `/provision/firmware/<file>`. Config files for handsets removed from the list are deleted. Nothing outside `/provision/` is served, and there is no directory listing. Check it with `curl -I https://<asterisk_public_host>/provision/cfg<mac>.xml`.
+
+To point a handset at the server, set its config server path to `<asterisk_public_host>/provision` over HTTPS, and its firmware server path to `<asterisk_public_host>/provision/firmware`. The exported configs currently use `firmware.grandstream.com` for firmware, so change `provisioning.firmware` in them to switch.
+
+The config files contain no SIP passwords, which are entered on each handset. Check any new export before committing it. Anyone who knows or guesses a MAC address can download that handset's config, since there's no authentication yet.
 
 ## Repository layout
 
@@ -63,6 +103,11 @@ If 900 connects but is silent, check SRTP/TLS settings, RTP ports and NAT, and t
 | --- | --- |
 | `tofu/` | Azure VM, resource group and Cloudflare DNS record |
 | `ansible/deploy-asterisk.yml` | Builds Asterisk 22.11.0 from source, and sets up the config, TLS certificate and fail2ban |
+| `ansible/generate-prompts.yml` | Generates the custom spoken prompts listed in `group_vars/asterisk/prompts.yml` |
+| `ansible/deploy-provisioning.yml` | Deploys nginx to serve handset config and firmware over HTTPS |
+| `ansible/templates/nginx-provisioning.conf.j2` | nginx site for the provisioning server |
+| `ansible/files/handset_config/` | Handset config exported from working phones, served as `cfg<mac>.xml` |
+| `ansible/files/firmware/` | Firmware files to serve (gitignored) |
 | `ansible/files/asterisk/` | Asterisk config, including the dialplan in `extensions.conf` |
 | `ansible/files/fail2ban-asterisk.conf` | fail2ban jail |
 | `ansible/files/certbot-deploy-asterisk.sh` | Copies renewed certificates to Asterisk and restarts it |
@@ -125,6 +170,7 @@ The VM's Azure security group only allows SSH for now, so phones can't reach Ast
 | Protocol | Ports | Purpose |
 | --- | --- | --- |
 | TCP | 5061 | SIP over TLS |
+| TCP | 443 | Handset provisioning (see [Serving handset config and firmware](#serving-handset-config-and-firmware)) |
 | UDP | 10000-10199 | SRTP call audio |
 
 The `simple-vm` module defines its rules inline and doesn't output the security group's name, so these rules have to be added through a new release of the module.
@@ -150,7 +196,7 @@ Asterisk restarts when its certificate renews, about every 60 days, which drops 
 
 A small sub-project to deploy the handset config. The Grandstream GHP611W config exported from a working phone is in `ansible/files/handset_config/` (`config-101.xml` and `config-102.xml`, with UK call progress tones set). Still to do:
 
-- Host the config on a provisioning site (HTTPS, restricted access) and add it to the playbook or its own playbook
+- ~~Host the config on a provisioning site~~ Done: `deploy-provisioning.yml`. Still to do: authentication on the config files
 - Template the per-handset values (extension, SIP credentials, display name) instead of one shared export
 - Use a config file per phone, named by MAC address, so each handset picks up its own settings
 - Point the handsets at the provisioning URL, so new phones configure themselves

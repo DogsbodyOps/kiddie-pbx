@@ -1,0 +1,30 @@
+# Handset provisioning. Managed by deploy-provisioning.yml.
+#
+# Only /provision/ is served, as plain files with no directory listing, and a
+# handset only gets a config file if its MAC address is in the vault. Anything
+# else gets a 404. The config files hold no SIP passwords (those are typed into
+# the handset), but they do describe the setup, so don't list the directory.
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name {{ asterisk_public_host }};
+
+    ssl_certificate     /etc/letsencrypt/live/{{ asterisk_public_host }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ asterisk_public_host }}/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    server_tokens off;
+    root /var/www;
+    autoindex off;
+
+    location /provision/ {
+        limit_except GET HEAD { deny all; }
+        try_files $uri =404;
+        default_type application/octet-stream;
+    }
+
+    location / {
+        return 404;
+    }
+}

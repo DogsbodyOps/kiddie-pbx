@@ -1,0 +1,186 @@
+---
+# Serves handset config and firmware over HTTPS from the PBX VM, using nginx and
+# the Let's Encrypt certificate that deploy-asterisk.yml already requested.
+#
+#   ansible-playbook deploy-provisioning.yml
+#
+# Handsets fetch https://<asterisk_public_host>/provision/cfg<mac>.xml, where <mac>
+# is the handset's MAC address in lower case with no separators. Each handset listed
+# in vault_provisioning_handsets gets its own copy of one of the files in
+# files/handset_config/. Firmware files in files/firmware/ are served from
+# /provision/firmware/. Needs inbound TCP 443 open on the Azure security group.
+
+- name: Deploy the handset provisioning server
+  hosts: asterisk
+  become: true
+
+  vars:
+    provision_root: /var/www/provision
+
+  tasks:
+    - name: Check the handsets in the vault
+      ansible.builtin.assert:
+        that:
+          - vault_provisioning_handsets is defined
+          - vault_provisioning_handsets | length > 0
+          - vault_provisioning_handsets | map(attribute='mac') | map('lower') | map('regex_replace', '[:-]', '') | select('match', '^[0-9a-f]{12}$') | list | length == vault_provisioning_handsets | length
+          - asterisk_public_host is defined
+        fail_msg: >-
+          Add vault_provisioning_handsets to group_vars/asterisk/vault.yml (see
+          vault.example.yml): a MAC address and a config file name for each handset.
+        quiet: true
+
+    - name: Check the config files exist
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/files/handset_config/{{ item.config }}"
+      loop: "{{ vault_provisioning_handsets }}"
+      loop_control:
+        label: "{{ item.config }}"
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      register: handset_config_files
+      failed_when: not handset_config_files.stat.exists
+
+    - name: Check the certificate exists
+      ansible.builtin.stat:
+        path: "/etc/letsencrypt/live/{{ asterisk_public_host }}/fullchain.pem"
+      register: provision_cert
+      failed_when: not provision_cert.stat.exists
+
+    - name: Install nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # The default site would answer on port 80 with the nginx welcome page.
+    - name: Remove the default site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload nginx
+
+    - name: Create the provisioning directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: www-data
+        mode: "0750"
+      loop:
+        - "{{ provision_root }}"
+        - "{{ provision_root }}/firmware"
+
+    - name: Deploy the site config
+      ansible.builtin.template:
+        src: nginx-provisioning.conf.j2
+        dest: /etc/nginx/sites-available/provisioning
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Enable the site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/provisioning
+        dest: /etc/nginx/sites-enabled/provisioning
+        state: link
+      notify: Reload nginx
+
+    - name: Work out the config file names
+      ansible.builtin.set_fact:
+        provision_files: >-
+          {{ vault_provisioning_handsets
+             | map(attribute='mac') | map('lower') | map('regex_replace', '[:-]', '')
+             | map('regex_replace', '^(.*)$', 'cfg\1.xml') | list }}
+
+    - name: Deploy each handset's config
+      ansible.builtin.copy:
+        src: "handset_config/{{ item.config }}"
+        dest: "{{ provision_root }}/cfg{{ item.mac | lower | regex_replace('[:-]', '') }}.xml"
+        owner: root
+        group: www-data
+        mode: "0640"
+      loop: "{{ vault_provisioning_handsets }}"
+      loop_control:
+        label: "{{ item.mac }}"
+
+    - name: Find config files for handsets no longer listed
+      ansible.builtin.find:
+        paths: "{{ provision_root }}"
+        patterns: "cfg*.xml"
+      register: provision_existing
+
+    - name: Remove them
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: absent
+      loop: "{{ provision_existing.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+      when: item.path | basename not in provision_files
+
+    - name: Look for firmware files
+      ansible.builtin.find:
+        paths: "{{ playbook_dir }}/files/firmware"
+        excludes: [".gitkeep"]
+      delegate_to: localhost
+      become: false
+      check_mode: false
+      register: firmware_files
+
+    - name: Deploy firmware
+      ansible.builtin.copy:
+        src: "{{ item.path }}"
+        dest: "{{ provision_root }}/firmware/{{ item.path | basename }}"
+        owner: root
+        group: www-data
+        mode: "0640"
+      loop: "{{ firmware_files.files }}"
+      loop_control:
+        label: "{{ item.path | basename }}"
+
+    # Certbot only reloads Asterisk when it renews, so nginx needs its own hook.
+    - name: Reload nginx when the certificate renews
+      ansible.builtin.copy:
+        dest: /etc/letsencrypt/renewal-hooks/deploy/nginx.sh
+        content: |
+          #!/bin/sh
+          systemctl try-reload-or-restart nginx
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Check the nginx config
+      ansible.builtin.command: nginx -t
+      changed_when: false
+      check_mode: false
+
+    - name: Enable and start nginx
+      ansible.builtin.systemd:
+        name: nginx
+        enabled: true
+        state: started
+
+    - name: Apply any pending reload
+      ansible.builtin.meta: flush_handlers
+
+    - name: Check nginx is listening for HTTPS
+      ansible.builtin.wait_for:
+        port: 443
+        timeout: 30
+
+    - name: Check the first handset's config is served
+      ansible.builtin.uri:
+        url: "https://{{ asterisk_public_host }}/provision/{{ provision_files[0] }}"
+        return_content: false
+      check_mode: false
+      changed_when: false
+
+  handlers:
+    - name: Reload nginx
+      ansible.builtin.systemd:
+        name: nginx
+        state: reloaded

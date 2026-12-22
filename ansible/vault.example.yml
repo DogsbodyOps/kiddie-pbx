@@ -19,3 +19,11 @@ vault_asterisk_extensions:
   - number: "201"
     name: Nana Shell
     password: CHANGE_ME
+
+# Handsets served by deploy-provisioning.yml. Each fetches cfg<mac>.xml, which is a
+# copy of the named file in files/handset_config/. MAC addresses are on the phone's label.
+vault_provisioning_handsets:
+  - mac: "00:0B:82:00:00:01"
+    config: config-101.xml
+  - mac: "00:0B:82:00:00:02"
+    config: config-102.xml

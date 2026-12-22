@@ -30,3 +30,5 @@ asterisk_prompts:
     text: "That number does not work. Please check it and try again."
   - name: ask-a-grown-up
     text: "If you need help, ask a grown up."
+  - name: user-busy
+    text: "Sorry, that person is on the phone already, try again soon"
