@@ -6,9 +6,13 @@
 #
 # Handsets fetch https://<asterisk_public_host>/provision/cfg<mac>.xml, where <mac>
 # is the handset's MAC address in lower case with no separators. Each handset listed
-# in vault_provisioning_handsets gets its own copy of one of the files in
-# files/handset_config/. Firmware files in files/firmware/ are served from
-# /provision/firmware/. Needs inbound TCP 443 open on the Azure security group.
+# in vault_provisioning_handsets gets either:
+#   - config: a copy of a file in files/handset_config/ (Grandstream), as cfg<mac>.xml
+#   - template: a file rendered from templates/<template>, with extension and name
+#     (Snom), as snom-<MAC>.xml in both upper and lower case, because the case the
+#     phone puts in {mac} isn't confirmed.
+# Firmware files in files/firmware/ are served from /provision/firmware/. Needs
+# inbound TCP 443 open on the Azure security group.
 
 - name: Deploy the handset provisioning server
   hosts: asterisk
@@ -24,16 +28,17 @@
           - vault_provisioning_handsets is defined
           - vault_provisioning_handsets | length > 0
           - vault_provisioning_handsets | map(attribute='mac') | map('lower') | map('regex_replace', '[:-]', '') | select('match', '^[0-9a-f]{12}$') | list | length == vault_provisioning_handsets | length
+          - vault_provisioning_handsets | selectattr('config', 'defined') | list | length + vault_provisioning_handsets | selectattr('template', 'defined') | list | length == vault_provisioning_handsets | length
           - asterisk_public_host is defined
         fail_msg: >-
           Add vault_provisioning_handsets to group_vars/asterisk/vault.yml (see
-          vault.example.yml): a MAC address and a config file name for each handset.
+          vault.example.yml): a MAC address and either a config file or a template (with extension and name) for each handset.
         quiet: true
 
     - name: Check the config files exist
       ansible.builtin.stat:
         path: "{{ playbook_dir }}/files/handset_config/{{ item.config }}"
-      loop: "{{ vault_provisioning_handsets }}"
+      loop: "{{ vault_provisioning_handsets | selectattr('config', 'defined') | list }}"
       loop_control:
         label: "{{ item.config }}"
       delegate_to: localhost
@@ -92,25 +97,43 @@
     - name: Work out the config file names
       ansible.builtin.set_fact:
         provision_files: >-
-          {{ vault_provisioning_handsets
-             | map(attribute='mac') | map('lower') | map('regex_replace', '[:-]', '')
-             | map('regex_replace', '^(.*)$', 'cfg\1.xml') | list }}
+          {%- set names = [] -%}
+          {%- for h in vault_provisioning_handsets -%}
+          {%- set m = h.mac | regex_replace('[:-]', '') -%}
+          {%- if h.template is defined -%}
+          {%- set _ = names.extend(['snom-' ~ (m | upper) ~ '.xml', 'snom-' ~ (m | lower) ~ '.xml']) -%}
+          {%- else -%}
+          {%- set _ = names.append('cfg' ~ (m | lower) ~ '.xml') -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ names }}
 
-    - name: Deploy each handset's config
+    - name: Deploy each handset's config file
       ansible.builtin.copy:
         src: "handset_config/{{ item.config }}"
         dest: "{{ provision_root }}/cfg{{ item.mac | lower | regex_replace('[:-]', '') }}.xml"
         owner: root
         group: www-data
         mode: "0640"
-      loop: "{{ vault_provisioning_handsets }}"
+      loop: "{{ vault_provisioning_handsets | selectattr('config', 'defined') | list }}"
       loop_control:
         label: "{{ item.mac }}"
+
+    - name: Deploy each handset's templated config
+      ansible.builtin.template:
+        src: "{{ item.0.template }}"
+        dest: "{{ provision_root }}/snom-{{ (item.0.mac | regex_replace('[:-]', '') | upper) if item.1 == 'upper' else (item.0.mac | regex_replace('[:-]', '') | lower) }}.xml"
+        owner: root
+        group: www-data
+        mode: "0640"
+      loop: "{{ vault_provisioning_handsets | selectattr('template', 'defined') | product(['upper', 'lower']) | list }}"
+      loop_control:
+        label: "{{ item.0.mac }} {{ item.1 }}"
 
     - name: Find config files for handsets no longer listed
       ansible.builtin.find:
         paths: "{{ provision_root }}"
-        patterns: "cfg*.xml"
+        patterns: ["cfg*.xml", "snom-*.xml"]
       register: provision_existing
 
     - name: Remove them

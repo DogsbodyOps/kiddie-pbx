@@ -18,6 +18,12 @@ nsg_security_rules = {
     destination_port_ranges = ["10000-10199"]
     source_address_prefixes = ["0.0.0.0/0"]
   }
+  provisioning-https = {
+    priority                = 220
+    protocol                = "Tcp"
+    destination_port_ranges = ["443"]
+    source_address_prefixes = ["0.0.0.0/0"]
+  }
 }
 
 

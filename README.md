@@ -37,7 +37,7 @@ The first digit of an extension says who it belongs to. Asterisk sends that cate
 | --- | --- | --- |
 | `1XX` | Children | `family-sibling` |
 | `2XX` | Parents | `family-parent` |
-| `3XX` | Grandparents (planned) | `family-grandparent` |
+| `3XX` | Grandparents | `family-grandparent` |
 | `9XX` | Audio test lines (below) | |
 
 Any other caller sends `family-default`. A phone with no matching ringtone rule uses its normal ring.
@@ -79,23 +79,50 @@ If 910 connects but is silent, the prompt hasn't been generated. Check `ls /var/
 
 ### Serving handset config and firmware
 
-nginx on the PBX VM serves handset config and firmware over HTTPS, using the same Let's Encrypt certificate as Asterisk. The handsets are already set to fetch from `https://<asterisk_public_host>/provision`.
+nginx on the PBX VM serves handset config and firmware over HTTPS, using the same Let's Encrypt certificate as Asterisk. It supports Grandstream and Snom handsets. The Grandstream configs are already set to fetch from `https://<asterisk_public_host>/provision`.
 
-1. Add `vault_provisioning_handsets` to `group_vars/asterisk/vault.yml` (see `vault.example.yml`). Each entry is a handset's MAC address, from the label on the phone, and the file in `ansible/files/handset_config/` it should use.
+1. Add `vault_provisioning_handsets` to `group_vars/asterisk/vault.yml` (see `vault.example.yml`). Each entry has the handset's MAC address, from the label on the phone, and one of:
+   - `config`: a file in `ansible/files/handset_config/`, copied as it is (Grandstream)
+   - `template`, `extension` and `name`: a template in `ansible/templates/`, filled in for that extension (Snom)
 2. Put any firmware files in `ansible/files/firmware/`. The folder is gitignored.
 3. Open inbound TCP 443 on the security group (see [Connecting phones](#connecting-phones)).
 4. Run it after `deploy-asterisk.yml`, which requests the certificate:
 
    ```bash
    cd ansible
-   ansible-playbook deploy-provisioning.yml
+   ansible-playbook deploy-provisioning.yml --ask-vault-pass --ask-become-pass
    ```
 
-Each handset gets `/provision/cfg<mac>.xml`, with the MAC in lower case and no separators, for example `cfg000b82aabbcc.xml`. Firmware is at `/provision/firmware/<file>`. Config files for handsets removed from the list are deleted. Nothing outside `/provision/` is served, and there is no directory listing. Check it with `curl -I https://<asterisk_public_host>/provision/cfg<mac>.xml`.
+Files are served from `/provision/`, and firmware from `/provision/firmware/<file>`. Config files for handsets removed from the list are deleted. Nothing outside `/provision/` is served, and there is no directory listing. Check a file with `curl -I https://<asterisk_public_host>/provision/<file>`.
+
+| Handset | File served | Source |
+| --- | --- | --- |
+| Grandstream GHP611W | `cfg<mac>.xml`, MAC in lower case with no separators, e.g. `cfg000b82aabbcc.xml` | `config:` file, copied |
+| Snom D865 | `snom-<MAC>.xml`, written in both upper and lower case, e.g. `snom-000413C10381.xml` | `snom-d865.xml.j2`, rendered |
+
+The config files contain no SIP passwords, which are entered on each handset. Check any new export before committing it. Anyone who knows or guesses a MAC address can download that handset's config, since there's no authentication yet.
+
+#### Grandstream
 
 The exported configs already point config and firmware at this server (`provisioning.config` and `provisioning.firmware`). A handset only upgrades if a firmware file it asks for is in `ansible/files/firmware/`, so with the folder empty nothing changes. To go back to Grandstream's server, set the firmware `serverPath` to `firmware.grandstream.com`.
 
-The config files contain no SIP passwords, which are entered on each handset. Check any new export before committing it. Anyone who knows or guesses a MAC address can download that handset's config, since there's no authentication yet.
+#### Snom D865
+
+The template `ansible/templates/snom-d865.xml.j2` sets the identity, SIP over TLS on 5061, mandatory SRTP and UK tones. To set up a phone:
+
+1. Add its vault entry, for example:
+
+   ```yaml
+   - mac: "00:04:13:xx:xx:xx"
+     template: snom-d865.xml.j2
+     extension: "201"
+     name: Aaron
+   ```
+2. Run the provisioning playbook.
+3. On the phone's web UI, set the setting server to `https://<asterisk_public_host>/provision/snom-{mac}.xml`. The phone fills in `{mac}` itself.
+4. Enter the extension's SIP password on the phone under Identity 1. It isn't in the file.
+
+The Snom setting names in the template haven't been tested against a real D865. If something doesn't apply, export the phone's own settings from its web UI and compare the names. If audio fails, try `user_savp` set to `optional`. The nginx access log (`/var/log/nginx/access.log`) shows the exact file name the phone requests.
 
 ## Repository layout
 
@@ -106,7 +133,8 @@ The config files contain no SIP passwords, which are entered on each handset. Ch
 | `ansible/generate-prompts.yml` | Generates the custom spoken prompts listed in `group_vars/asterisk/prompts.yml` |
 | `ansible/deploy-provisioning.yml` | Deploys nginx to serve handset config and firmware over HTTPS |
 | `ansible/templates/nginx-provisioning.conf.j2` | nginx site for the provisioning server |
-| `ansible/files/handset_config/` | Handset config exported from working phones, served as `cfg<mac>.xml` |
+| `ansible/templates/snom-d865.xml.j2` | Snom D865 settings, filled in per extension |
+| `ansible/files/handset_config/` | Grandstream config exported from working phones, served as `cfg<mac>.xml` |
 | `ansible/files/firmware/` | Firmware files to serve (gitignored) |
 | `ansible/files/asterisk/` | Asterisk config, including the dialplan in `extensions.conf` |
 | `ansible/files/fail2ban-asterisk.conf` | fail2ban jail |
@@ -140,7 +168,7 @@ cp inventory.example.ini inventory.ini
 cp vault.example.yml group_vars/asterisk/vault.yml
 ```
 
-Set the VM's address, user, DNS name and certificate email in `inventory.ini`. Add the names, passwords and a Cloudflare API token to `vault.yml`. Give every extension its own strong password, and limit the token to Zone:DNS:Edit on this zone. Then encrypt the vault:
+Set the VM's address, user, DNS name and certificate email in `inventory.ini`. Add the names, passwords, handset MAC addresses and a Cloudflare API token to `vault.yml`. Give every extension its own strong password, and limit the token to Zone:DNS:Edit on this zone. Then encrypt the vault:
 
 ```bash
 ansible-vault encrypt group_vars/asterisk/vault.yml
@@ -194,20 +222,18 @@ Asterisk restarts when its certificate renews, about every 60 days, which drops 
 
 ### Handset provisioning
 
-A small sub-project to deploy the handset config. The Grandstream GHP611W config exported from a working phone is in `ansible/files/handset_config/` (`config-101.xml` and `config-102.xml`, with UK call progress tones set). Still to do:
+The provisioning server is built (see [Serving handset config and firmware](#serving-handset-config-and-firmware)). Still to do:
 
-- ~~Host the config on a provisioning site~~ Done: `deploy-provisioning.yml`. Still to do: authentication on the config files
-- Template the per-handset values (extension, SIP credentials, display name) instead of one shared export
-- Use a config file per phone, named by MAC address, so each handset picks up its own settings
-- Point the handsets at the provisioning URL, so new phones configure themselves
-- Keep secrets out of the repo: check the exported files for passwords or tokens before committing, and keep credentials in the vault
+- Template the Grandstream config like the Snom one. The three exports (`config-101.xml`, `config-102.xml`, `config-301.xml`) are about 1,800 lines each and differ in only a handful of values (extension, name, hostname, speed dials), so a shared template would stop them drifting apart. Check `network.port.eth.1.address` first, because the exports contain a static IP that shouldn't be shared between phones
+- Authentication for the config files. Anyone who guesses a MAC address can download that handset's config
+- Test the Snom template on a real D865
 - Do the same for the Sipnetic app settings, if it can import a config
 
 ### Grandparents
 
 There are two ways to add them, and they can be mixed:
 
-- **Their own handset:** give them a `3XX` extension, set up like any other phone. No dialplan changes needed.
+- **Their own handset:** give them a `3XX` extension, set up like any other phone. No dialplan changes needed. `301` is Nana Shell's.
 - **SIP trunk:** connect the system to the phone network so grandparents can use their existing phones, limited to approved numbers.
 
 ### SIP trunk rules

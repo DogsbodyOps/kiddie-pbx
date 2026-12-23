@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- {{ ansible_managed }} -->
+<!-- Snom D865 settings for extension {{ item.0.extension }}. Rendered by deploy-provisioning.yml. -->
+<!-- The SIP password is NOT in this file: enter it on the phone (Identity 1 > Password), -->
+<!-- so anyone who guesses the MAC address can't download it. -->
+<settings>
+  <phone-settings e="2">
+
+    <!-- Identity 1: the PBX extension -->
+    <user_active idx="1" perm="">on</user_active>
+    <user_realname idx="1" perm="">{{ item.0.name }}</user_realname>
+    <user_name idx="1" perm="">{{ item.0.extension }}</user_name>
+    <user_pname idx="1" perm="">{{ item.0.extension }}</user_pname>
+    <user_host idx="1" perm="">{{ asterisk_public_host }}</user_host>
+
+    <!-- SIP over TLS on 5061. The ;transport=tls suffix on the outbound proxy is what makes -->
+    <!-- a Snom use TLS (and it's needed for SRTP to work). -->
+    <user_outbound idx="1" perm="">{{ asterisk_public_host }}:5061;transport=tls</user_outbound>
+
+    <!-- SRTP: the PBX requires it (media_encryption=sdes), so don't allow "optional". -->
+    <user_srtp idx="1" perm="">on</user_srtp>
+    <user_savp idx="1" perm="">mandatory</user_savp>
+
+    <!-- Keep fetching this file, so later changes reach the phone. {mac} is filled in by the phone. -->
+    <setting_server perm="">https://{{ asterisk_public_host }}/provision/snom-{mac}.xml</setting_server>
+
+    <!-- UK call progress tones, to match the Grandstream handsets. -->
+    <tone_scheme perm="">GBR</tone_scheme>
+
+  </phone-settings>
+</settings>
