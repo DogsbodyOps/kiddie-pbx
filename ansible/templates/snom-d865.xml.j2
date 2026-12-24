@@ -21,6 +21,9 @@
     <user_srtp idx="1" perm="">on</user_srtp>
     <user_savp idx="1" perm="">mandatory</user_savp>
 
+    <!-- Re-register every 5 minutes (seconds), so the phone recovers quickly after the PBX restarts. -->
+    <user_expiry idx="1" perm="">300</user_expiry>
+
     <!-- Keep fetching this file, so later changes reach the phone. {mac} is filled in by the phone. -->
     <setting_server perm="">https://{{ asterisk_public_host }}/provision/snom-{mac}.xml</setting_server>
 

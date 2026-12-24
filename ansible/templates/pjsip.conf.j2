@@ -112,6 +112,10 @@ remove_existing=yes              ; if a new device registers, kick the old regis
                                   ; cleanly without manual intervention)
 qualify_frequency=60             ; OPTIONS-ping the device every 60s so Asterisk knows
                                   ; quickly if a phone has gone offline
+default_expiration=300           ; registration lifetime if a phone doesn't ask for one: 5 minutes
+maximum_expiration=600           ; cap on what any phone can ask for. Phones re-register at this
+                                  ; interval at most, so after the PBX restarts (which drops every
+                                  ; phone's TLS connection) they come back within ~10 minutes
 
 
 ; ============================================================================

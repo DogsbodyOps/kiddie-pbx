@@ -32,3 +32,61 @@ asterisk_prompts:
     text: "If you need help, ask a grown up."
   - name: user-busy
     text: "Sorry, that person is on the phone already, try again soon"
+
+  # --- Fun lines (see extensions.conf: 810 jokes, 820 record and playback) ---
+  # Jokes are numbered pairs: joke-N-q is the question, joke-N-a is the answer.
+  # If you add or remove jokes, change JOKES in the 810 extension to match.
+  - name: joke-intro
+    text: "Here comes a joke! Listen carefully."
+  - name: joke-another
+    text: "Ha ha! Do you want another joke? Press 1. Or hang up if you are done."
+  - name: joke-bye
+    text: "Bye bye! Call me again soon for more jokes."
+  - name: joke-1-q
+    text: "What do you call a sleeping dinosaur?"
+  - name: joke-1-a
+    text: "A dino-snore!"
+  - name: joke-2-q
+    text: "Why did the banana go to the doctor?"
+  - name: joke-2-a
+    text: "Because it was not peeling well!"
+  - name: joke-3-q
+    text: "Why was the maths book sad?"
+  - name: joke-3-a
+    text: "Because it had too many problems!"
+  - name: joke-4-q
+    text: "What do you call a bear with no teeth?"
+  - name: joke-4-a
+    text: "A gummy bear!"
+  - name: joke-5-q
+    text: "Why can't a bicycle stand up by itself?"
+  - name: joke-5-a
+    text: "Because it is two tired!"
+  - name: joke-6-q
+    text: "What did the ocean say to the beach?"
+  - name: joke-6-a
+    text: "Nothing. It just waved!"
+  - name: joke-7-q
+    text: "Why did the cookie go to the doctor?"
+  - name: joke-7-a
+    text: "Because it felt crummy!"
+  - name: joke-8-q
+    text: "Why did the teddy bear say no to dessert?"
+  - name: joke-8-a
+    text: "Because she was already stuffed!"
+  - name: joke-9-q
+    text: "What has ears but cannot hear?"
+  - name: joke-9-a
+    text: "A field of corn!"
+  - name: joke-10-q
+    text: "What do you call a dog that does magic tricks?"
+  - name: joke-10-a
+    text: "A labracadabrador!"
+  - name: record-intro
+    text: "Say something after the beep. When you have finished, press the hash key, or just stop talking."
+  - name: record-playback
+    text: "Here is what you said."
+  - name: record-again
+    text: "Do you want to try again? Press 1. Or hang up if you are done."
+  - name: record-bye
+    text: "Bye bye! Call me again soon."

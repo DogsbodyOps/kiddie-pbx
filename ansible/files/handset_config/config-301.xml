@@ -77,7 +77,7 @@
 			<part name="supportInstanceId">Yes</part>
 			<part name="subscribeFailureRetryWaitTime">1</part>
 			<part name="registration">Yes</part>
-			<part name="registerExpiration">60</part>
+			<part name="registerExpiration">5</part>
 			<part name="userid">301</part>
 			<part name="localPort">5061</part>
 			<part name="enableTCPKeepalive">Yes</part>

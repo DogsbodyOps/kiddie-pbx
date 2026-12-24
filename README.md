@@ -38,6 +38,7 @@ The first digit of an extension says who it belongs to. Asterisk sends that cate
 | `1XX` | Children | `family-sibling` |
 | `2XX` | Parents | `family-parent` |
 | `3XX` | Grandparents | `family-grandparent` |
+| `8XX` | Fun lines (below) | |
 | `9XX` | Audio test lines (below) | |
 
 Any other caller sends `family-default`. A phone with no matching ringtone rule uses its normal ring.
@@ -57,6 +58,20 @@ Dial these from any registered handset to check audio.
 | `910` | Plays the custom "ask a grown up" prompt | Generated prompts are installed and playable |
 
 If 900 connects but is silent, check SRTP/TLS settings, RTP ports and NAT, and that the Asterisk sound files are installed. If 901 only works one way, suspect RTP ports or the firewall. `pjsip set logger on` and `rtp set debug on` in the Asterisk CLI show what's happening.
+
+#### Fun lines
+
+Dial these from any registered handset.
+
+| Extension | What it does |
+| --- | --- |
+| `810` | Joke line: tells a random joke, pauses so you can guess, gives the answer, then "press 1 for another". It doesn't repeat the same joke twice in a row. |
+| `820` | Record and playback: say something after the beep (press `#` or stop talking to finish) and hear it back. Press 1 to try again. |
+
+The spoken parts are generated prompts (see [Custom spoken prompts](#custom-spoken-prompts)), so run `ansible-playbook generate-prompts.yml` before dialling them, and redeploy the dialplan (`deploy-asterisk.yml`) for the extensions and the three modules they need (`app_read`, `app_record` and `func_rand`).
+
+- **Adding jokes:** add a `joke-N-q` (question) and `joke-N-a` (answer) pair to `prompts.yml`, then raise `JOKES` in the 810 extension to match. Keep them short and in plain words.
+- **Recordings:** each handset has one recording file, `/var/spool/asterisk/tmp/playback-<extension>.sln16`, which its next recording overwrites. It's a child's voice on the server's disk, so delete the files if you don't want them kept.
 
 ### Custom spoken prompts
 
